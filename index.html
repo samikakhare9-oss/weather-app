@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather App</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #74ebd5, #acb6e5);
+      transition: background 0.4s ease;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 450px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      text-align: center;
+      color: #1f2a44;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #667085;
+      margin-bottom: 18px;
+      font-size: 14px;
+    }
+
+    .search {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    input {
+      flex: 1;
+      padding: 14px 16px;
+      border: 1px solid #d7dce5;
+      border-radius: 12px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #4c7bf3;
+      box-shadow: 0 0 0 3px rgba(76, 123, 243, 0.15);
+    }
+
+    button {
+      padding: 14px 18px;
+      border: none;
+      border-radius: 12px;
+      background: #4c7bf3;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: #365fd9;
+    }
+
+    .location-btn {
+      width: 100%;
+      margin-bottom: 14px;
+      background: #eef2ff;
+      color: #1f2a44;
+    }
+
+    .location-btn:hover {
+      background: #dfe6ff;
+    }
+
+    #result {
+      margin-top: 10px;
+      padding: 18px;
+      border-radius: 16px;
+      background: #f7f9fc;
+      color: #1f2a44;
+      line-height: 1.7;
+      min-height: 120px;
+    }
+
+    .city-name {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .weather-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .weather-icon {
+      width: 72px;
+      height: 72px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat {
+      background: #fff;
+      border: 1px solid #e4e8f0;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    .label {
+      color: #667085;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .value {
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .error {
+      color: #d93025;
+      font-weight: bold;
+    }
+
+    .muted {
+      color: #667085;
+    }
+
+    .clear-bg { background: linear-gradient(135deg, #fceabb, #f8b500); }
+    .clouds-bg { background: linear-gradient(135deg, #d7d2cc, #304352); }
+    .rain-bg { background: linear-gradient(135deg, #4e54c8, #8f94fb); }
+    .snow-bg { background: linear-gradient(135deg, #e6dada, #274046); }
+    .thunder-bg { background: linear-gradient(135deg, #141e30, #243b55); }
+    .mist-bg { background: linear-gradient(135deg, #cfd9df, #e2ebf0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Weather App</h1>
+    <div class="subtitle">Made by Samika</div>
+
+    <button class="location-btn" onclick="useCurrentLocation()">Use Current Location</button>
+
+    <div class="search">
+      <input type="text" id="city" placeholder="Enter city" />
+      <button onclick="getWeather()">Get Weather</button>
+    </div>
+
+    <div id="result" class="muted">Enter a city and click “Get Weather”.</div>
+  </div>
+
+  <script>
+    const apiKey = "9d51b85c032b2fb570102171c3f437f3";
+
+    function clearWeatherClasses() {
+      document.body.classList.remove(
+        "clear-bg",
+        "clouds-bg",
+        "rain-bg",
+        "snow-bg",
+        "thunder-bg",
+        "mist-bg"
+      );
+    }
+
+    function setBackground(weatherMain) {
+      clearWeatherClasses();
+      const w = (weatherMain || "").toLowerCase();
+
+      if (w.includes("clear")) document.body.classList.add("clear-bg");
+      else if (w.includes("cloud")) document.body.classList.add("clouds-bg");
+      else if (w.includes("rain") || w.includes("drizzle")) document.body.classList.add("rain-bg");
+      else if (w.includes("snow")) document.body.classList.add("snow-bg");
+      else if (w.includes("thunder")) document.body.classList.add("thunder-bg");
+      else document.body.classList.add("mist-bg");
+    }
+
+    function iconUrl(icon) {
+      return `https://openweathermap.org/img/wn/${icon}@2x.png`;
+    }
+
+    async function fetchWeather(url) {
+      const response = await fetch(url);
+      const data = await response.json();
+      return { response, data };
+    }
+
+    function renderWeather(data) {
+      const icon = data.weather[0].icon;
+      const description = data.weather[0].description;
+
+      setBackground(data.weather[0].main);
+
+      document.getElementById("result").innerHTML = `
+        <div class="city-name">${data.name}, ${data.sys.country}</div>
+        <div class="weather-row">
+          <img class="weather-icon" src="${iconUrl(icon)}" alt="${description}">
+          <div>
+            <div><strong>${data.weather[0].main}</strong></div>
+            <div class="muted">${description}</div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="label">Temperature</div>
+            <div class="value">${Math.round(data.main.temp)}°C</div>
+          </div>
+          <div class="stat">
+            <div class="label">Feels like</div>
+            <div class="value">${Math.round(data.main.feels_like)}°C</div>
+          </div>
+          <div class="stat">
+            <div class="label">Humidity</div>
+            <div class="value">${data.main.humidity}%</div>
+          </div>
+          <div class="stat">
+            <div class="label">Wind Speed</div>
+            <div class="value">${data.wind.speed} m/s</div>
+          </div>
+          <div class="stat">
+            <div class="label">Min / Max</div>
+            <div class="value">${Math.round(data.main.temp_min)}°C / ${Math.round(data.main.temp_max)}°C</div>
+          </div>
+          <div class="stat">
+            <div class="label">Condition</div>
+            <div class="value">${data.weather[0].main}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function getWeather() {
+      const city = document.getElementById("city").value.trim();
+      const result = document.getElementById("result");
+
+      if (!city) {
+        result.innerHTML = '<span class="error">Please enter a city name.</span>';
+        return;
+      }
+
+      if (apiKey === "YOUR_API_KEY") {
+        result.innerHTML = '<span class="error">Add your API key first.</span>';
+        return;
+      }
+
+      const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${apiKey}&units=metric`;
+
+      try {
+        result.innerHTML = "Loading...";
+
+        const { response, data } = await fetchWeather(url);
+
+        if (!response.ok || data.cod !== 200) {
+          result.innerHTML = '<span class="error">City not found ❌</span>';
+          return;
+        }
+
+        renderWeather(data);
+      } catch (error) {
+        result.innerHTML = '<span class="error">Something went wrong. Try again later.</span>';
+      }
+    }
+
+    async function useCurrentLocation() {
+      const result = document.getElementById("result");
+
+      if (apiKey === "YOUR_API_KEY") {
+        result.innerHTML = '<span class="error">Add your API key first.</span>';
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        result.innerHTML = '<span class="error">Geolocation is not supported in this browser.</span>';
+        return;
+      }
+
+      result.innerHTML = "Getting your location...";
+
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        try {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+
+          const { response, data } = await fetchWeather(url);
+
+          if (!response.ok || data.cod !== 200) {
+            result.innerHTML = '<span class="error">Could not get weather for your location.</span>';
+            return;
+          }
+
+          renderWeather(data);
+          document.getElementById("city").value = data.name;
+        } catch (error) {
+          result.innerHTML = '<span class="error">Something went wrong. Try again later.</span>';
+        }
+      }, () => {
+        result.innerHTML = '<span class="error">Location access denied.</span>';
+      });
+    }
+
+    document.getElementById("city").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") getWeather();
+    });
+  </script>
+</body>
+</html>
+
